@@ -1,7 +1,8 @@
 # TechBeggar Article API — Agent Integration Guide
 
 > Give this file (or its fenced prompt block below) to any AI platform/agent that should publish
-> articles to https://techbeggar.com. Machine-readable spec: `docs/openapi.json` (OpenAPI 3.0).
+> articles to https://techbeggar.com. Machine-readable spec: `/openapi.json` on the site
+> (OpenAPI 3.0; also kept in the repo at `Cms.Studio.Web/wwwroot/openapi.json`).
 
 ## What this API does
 
@@ -98,8 +99,8 @@ You can publish articles to the TechBeggar blog via its HTTP API.
 
 | Platform | What to give it |
 |---|---|
-| **ChatGPT (Custom GPT Actions)** | Import `docs/openapi.json` as the action schema; put the token in the action's auth (Bearer). |
-| **Dify / Coze / n8n / Make** | Create an HTTP tool/plugin from `docs/openapi.json`; store the token in the platform's credential store. |
+| **ChatGPT (Custom GPT Actions)** | Import `/openapi.json` (e.g. `https://techbeggar.com/openapi.json`) as the action schema; put the token in the action's auth (Bearer). |
+| **Dify / Coze / n8n / Make** | Create an HTTP tool/plugin from `/openapi.json`; store the token in the platform's credential store. |
 | **Claude / Gemini / other chat agents** | Paste the prompt block above into instructions; give the token via the platform's secret/env mechanism. |
 | **Your own code (Python/Node/…)** | Plain `fetch`/`requests` calls; see curl examples in README.md. |
 

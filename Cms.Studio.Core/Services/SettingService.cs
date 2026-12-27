@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Cms.Studio.Core.Data;
 using Cms.Studio.Core.Domain;
 
@@ -18,12 +19,14 @@ public class SettingService
     public const string ArticleTemplateKey = "ArticleTemplate";
 
     private readonly CmsDbContext _db;
+    private readonly IMemoryCache _memoryCache;
     private static readonly Dictionary<string, string> Cache = new();
     private static readonly object Lock = new();
 
-    public SettingService(CmsDbContext db)
+    public SettingService(CmsDbContext db, IMemoryCache memoryCache)
     {
         _db = db;
+        _memoryCache = memoryCache;
     }
 
     public async Task<string> GetAsync(string key, string defaultValue = "")
@@ -58,6 +61,10 @@ public class SettingService
         {
             Cache[key] = value;
         }
+
+        // Site title / description / base URL appear in llms.txt and the ARD manifest —
+        // drop the machine discovery documents so they pick up the new values at once.
+        MachineDocsCache.Evict(_memoryCache);
     }
 
     public Task<string> GetSiteTitleAsync() => GetAsync(SiteTitleKey, "Cms.Studio");

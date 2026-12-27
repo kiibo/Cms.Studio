@@ -51,6 +51,11 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<VisitQueue>();
 builder.Services.AddHostedService<VisitWriterService>();
 
+// ---------- machine discovery documents (llms.txt / ARD manifest; Lighthouse "Agent Discoverability") ----------
+// Pre-warmed at startup and time-budgeted so crawler fetches never wait on the database.
+builder.Services.AddSingleton<MachineDocsService>();
+builder.Services.AddHostedService<MachineDocsWarmup>();
+
 // ---------- multi-database (nopCommerce-style provider selection) ----------
 var dataProvider = builder.Configuration.GetSection("DataProvider").Get<DataProviderSettings>() ?? new DataProviderSettings();
 builder.Services.AddSingleton(dataProvider);

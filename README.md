@@ -14,8 +14,9 @@ Combines nopCommerce's multi-database & admin management strengths with Masuit.M
   throttled to 2 min. Comments land as **pending** and are published from the admin area after approval.
   Threaded one level (reply). Duplicate comments are rejected within a 5-minute window.
 - **Multi-database** (nopCommerce-style provider selection): SQL Server / MySQL / PostgreSQL / SQLite, switched in `appsettings.json`
-- **SEO**: clean slug URLs, canonical, Open Graph / Twitter Card, JSON-LD `BlogPosting`, `sitemap.xml`, `robots.txt`, RSS, automatic 301 on slug change
-- **AI ingestion**: `llms.txt` (structured site index), `llms-full.txt` (full-text Markdown mirror), raw Markdown at `/blog/{slug}.md`
+- **SEO**: clean slug URLs, canonical (absolute URL), Open Graph / Twitter Card, JSON-LD `BlogPosting`, `sitemap.xml`, `robots.txt`, RSS, automatic 301 on slug change
+- **AI ingestion**: `llms.txt` (structured site index following the [llmstxt.org](https://llmstxt.org) spec — H1 summary + curated link sections), `llms-full.txt` (full-text Markdown mirror), raw Markdown at `/blog/{slug}.md`
+- **Agent discoverability**: ARD / AI-Catalog manifest at `/.well-known/ai-catalog.json` (also `/.well-known/ard.json`, linked via `rel="ai-catalog"`) listing the site's agentic resources for Lighthouse's Agent Discoverability audit and ARD registries; public OpenAPI 3.0 spec at `/openapi.json`. All discovery documents are pre-warmed at startup, cached and time-budgeted — they always answer quickly with a valid document (H1 included) even when the database is slow, so crawler audits never time out or see a 5xx. They stay in sync with the site automatically: every program start re-warms them from the current content, and any post or settings change drops the cached copies at once so the next fetch rebuilds them (mid-build changes are caught by a generation counter so a stale result is never cached)
 - **Rankings**: Daily / Weekly / Monthly top lists (from per-day view stats); mobile entries live in the navigation bar
 - **Visitor analytics**: every page request is recorded (IP, User-Agent, device / browser / OS, path, referrer);
   the admin dashboard shows a 30-day visitor curve where **the same IP on the same day counts once**,
@@ -192,6 +193,8 @@ maintenance connections.
 | `/search?q=` | Search |
 | `/rss` `/sitemap.xml` `/robots.txt` | Subscriptions & SEO |
 | `/llms.txt` `/llms-full.txt` | LLM site index / full-text mirror |
+| `/.well-known/ai-catalog.json` `/.well-known/ard.json` | ARD / AI-Catalog manifest (agentic resources) |
+| `/openapi.json` | OpenAPI 3.0 spec of the article API |
 | `/admin` | Admin area (posts, **comments moderation**, categories, series, tags, settings) |
 
 ## Project structure
@@ -206,6 +209,11 @@ Cms.Studio.Web    MVC controllers + Razor views (public + admin, all in English)
 - `dotnet build` passes warning-free (`.NET 10`)
 - Smoke tests: all public endpoints, all admin endpoints, the sign-in flow, and the full comment flow
   (send code → verify → pending → approve) pass
+- **Machine discovery documents**: `/llms.txt` serves a spec-conformant file (H1 + blockquote + link sections) in
+  milliseconds when warm; `/.well-known/ai-catalog.json` validates against the ARD / AI-Catalog catalog schema
+  (specVersion + host + entries; every entry carries identifier / displayName / type / url / description +
+  representativeQueries). With the database unreachable the endpoints still answer 200 quickly with a minimal
+  valid document instead of hanging or returning 5xx.
 - **MySQL 8.0 end-to-end**: pointing `appsettings.json` at a running MySQL server where `cmsstudio`
   does **not** exist yet → the database is auto-created with `utf8mb4` / `utf8mb4_unicode_ci`, all 12
   tables and the sample seed are written on first run, and the site answers 200 immediately.

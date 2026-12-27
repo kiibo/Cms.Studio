@@ -42,6 +42,10 @@ public class PostService
         foreach (var key in PublicCacheKeys.Keys)
             _cache.Remove(key);
         PublicCacheKeys.Clear();
+
+        // llms.txt / llms-full.txt / ARD manifest mirror the content — keep them in sync
+        // instead of serving the old index until their TTL expires.
+        MachineDocsCache.Evict(_cache);
     }
 
     private IQueryable<Post> Published() =>
@@ -51,6 +55,52 @@ public class PostService
         query.OrderByDescending(p => p.IsFixedTop).ThenByDescending(p => p.PublishedOnUtc);
 
     // ---------- public reads ----------
+
+    /// <summary>
+    /// Lightweight projection for machine feeds (RSS / sitemap / llms.txt): one row per post,
+    /// no navigation includes — much cheaper than <see cref="GetFeedAsync"/> on a slow database.
+    /// </summary>
+    public async Task<List<MachineFeedItem>> GetMachineFeedAsync(int take)
+    {
+        take = Math.Clamp(take, 1, 2000);
+        return await FeedOrder(Published().AsNoTracking())
+            .Take(take)
+            .Select(p => new MachineFeedItem
+            {
+                Id = p.Id,
+                Slug = p.Slug,
+                Title = p.Title,
+                Summary = p.Summary,
+                AuthorName = p.AuthorName,
+                CategoryName = p.Category.Name,
+                PublishedOnUtc = p.PublishedOnUtc,
+                CreatedOnUtc = p.CreatedOnUtc,
+                ModifiedOnUtc = p.ModifiedOnUtc
+            })
+            .ToListAsync();
+    }
+
+    /// <summary>Same as <see cref="GetMachineFeedAsync"/> but with the Markdown body (llms-full.txt corpus).</summary>
+    public async Task<List<MachineFeedItem>> GetMachineCorpusAsync(int take)
+    {
+        take = Math.Clamp(take, 1, 2000);
+        return await FeedOrder(Published().AsNoTracking())
+            .Take(take)
+            .Select(p => new MachineFeedItem
+            {
+                Id = p.Id,
+                Slug = p.Slug,
+                Title = p.Title,
+                Summary = p.Summary,
+                ContentMd = p.ContentMd,
+                AuthorName = p.AuthorName,
+                CategoryName = p.Category.Name,
+                PublishedOnUtc = p.PublishedOnUtc,
+                CreatedOnUtc = p.CreatedOnUtc,
+                ModifiedOnUtc = p.ModifiedOnUtc
+            })
+            .ToListAsync();
+    }
 
     public Task<PagedResult<Post>> GetFeedAsync(int page, int pageSize)
     {
@@ -488,6 +538,21 @@ public class PostFeedbackSummary
     public double Stars { get; set; }
     /// <summary>Current visitor's vote: true/false, or null when they haven't voted.</summary>
     public bool? MyVote { get; set; }
+}
+
+/// <summary>Flat post projection for machine feeds — see PostService.GetMachineFeedAsync.</summary>
+public class MachineFeedItem
+{
+    public int Id { get; set; }
+    public string Slug { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string ContentMd { get; set; } = string.Empty;
+    public string AuthorName { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public DateTime? PublishedOnUtc { get; set; }
+    public DateTime CreatedOnUtc { get; set; }
+    public DateTime? ModifiedOnUtc { get; set; }
 }
 
 public class RankItem

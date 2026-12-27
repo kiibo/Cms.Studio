@@ -4,6 +4,19 @@
     var canonicalUrl = ViewData["CanonicalUrl"] as string ?? "/";
     var ogImage = ViewData["OgImage"] as string;
     var jsonLd = ViewData["JsonLd"] as string;
+    // Canonical / og:url must be absolute URLs (Lighthouse: "Is not an absolute URL").
+    // Pages pass site-relative paths; resolve them against the configured base URL here
+    // (falling back to the request host) so every page gets this right in one place.
+    var pageBase = (await SiteSettings.GetBaseUrlAsync()).Trim().TrimEnd('/');
+    if (pageBase.Length == 0)
+        pageBase = $"{Context.Request.Scheme}://{Context.Request.Host.Value}";
+    string AbsoluteUrl(string u) =>
+        u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? u
+            : pageBase + (u.StartsWith("/") ? u : "/" + u);
+    canonicalUrl = AbsoluteUrl(canonicalUrl);
+    if (!string.IsNullOrEmpty(ogImage))
+        ogImage = AbsoluteUrl(ogImage);
     var currentPath = Context.Request.Path.Value ?? "/";
     var isHome = currentPath == "/";
     var q = Context.Request.Query["q"].ToString();
@@ -48,6 +61,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss" />
     <link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt" />
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
     <link rel="stylesheet" href="/css/site.css" />
     @if (!string.IsNullOrEmpty(jsonLd))
     {
