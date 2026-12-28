@@ -18,11 +18,8 @@
             <span class="feed-tags">
                 <a class="feed-cat" href="/category/@Model.Category.Slug">@Model.Category.Name</a>
                 <span class="dot">·</span>
-                @if (!string.IsNullOrWhiteSpace(Model.AuthorName))
-                {
-                    <span>@Model.AuthorName</span>
-                    <span class="dot">·</span>
-                }
+                <span><a href="/author/@Ui.AuthorSlug(Ui.AuthorName(Model))" rel="author">@Ui.AuthorName(Model)</a></span>
+                <span class="dot">·</span>
                 <time datetime="@Ui.Iso(Model.PublishedOnUtc ?? Model.CreatedOnUtc)">@Ui.Date(Model.PublishedOnUtc ?? Model.CreatedOnUtc)</time>
                 <span class="dot">·</span>
                 <span>@Model.ViewCount.ToString("N0") views</span>

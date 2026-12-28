@@ -28,6 +28,7 @@
         return await CategoryNavService.GetAllAsync(showHidden: false);
     }) ?? new List<Category>();
     var brandText = await SiteSettings.GetSiteBrandTextAsync();
+    var authorName = await SiteSettings.GetAuthorNameAsync();
     var siteLogo = await SiteSettings.GetSiteLogoAsync();
     // Site name for <title> / og:site_name — the brand shown in search results.
     // Falls back to the header brand text so the two can never disagree again.
@@ -166,6 +167,10 @@
         <div class="footer-inner">
             <p>© @DateTime.UtcNow.Year @brandText — written for humans and machines.</p>
             <p class="footer-links">
+                @if (!string.IsNullOrWhiteSpace(authorName))
+                {
+                    <a href="/author/@Ui.AuthorSlug(authorName)">About the author</a>
+                }
                 <a href="/rss">RSS</a>
                 <a href="/sitemap.xml">Sitemap</a>
                 <a href="/llms.txt">llms.txt</a>

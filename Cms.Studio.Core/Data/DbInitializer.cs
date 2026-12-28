@@ -35,6 +35,12 @@ public static class DbInitializer
         db.Database.EnsureCreated();
         ReconcileSchema(db, settings.ProviderKind);
 
+        // E-E-A-T byline normalization: posts written before a real author name was
+        // configured carry the placeholder "Admin" (or nothing at all). Re-point those
+        // rows at the configured AuthorName so old articles pick up the real byline —
+        // and with it the author page and JSON-LD author — on the next startup.
+        NormalizeAuthorNames(db);
+
         if (db.Posts.Any())
             return;
 
@@ -260,6 +266,29 @@ public static class DbInitializer
     // newer tables / columns, which surfaces later as "no such table" / "no such column"
     // (e.g. when the admin dashboard queries the visitor-analytics tables). Reconcile the
     // schema non-destructively: create whatever is missing, never drop or rewrite data.
+    /// <summary>
+    /// Placeholder bylines ("admin", "author", empty, …) become the configured author name.
+    /// Runs on every startup and is idempotent: once the rows carry a real name nothing
+    /// matches any more and the method is a no-op.
+    /// </summary>
+    private static void NormalizeAuthorNames(CmsDbContext db)
+    {
+        var configured = db.Settings.FirstOrDefault(s => s.Key == "AuthorName")?.Value?.Trim();
+        if (string.IsNullOrWhiteSpace(configured))
+            return;
+
+        string[] placeholders = { "admin", "administrator", "author", "writer", "unknown", "anonymous" };
+        var rows = db.Posts
+            .Where(p => p.AuthorName == null || p.AuthorName == "" || placeholders.Contains(p.AuthorName.ToLower()))
+            .ToList();
+        if (rows.Count == 0)
+            return;
+
+        foreach (var row in rows)
+            row.AuthorName = configured;
+        db.SaveChanges();
+    }
+
     private static void ReconcileSchema(CmsDbContext db, DataProviderKind kind)
     {
         try

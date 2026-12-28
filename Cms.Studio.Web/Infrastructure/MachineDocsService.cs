@@ -214,7 +214,6 @@ public class MachineDocsService
         sb.AppendLine($"- [sitemap.xml]({MdUrl(Ui.Absolute(baseUrl, "/sitemap.xml"))}): URL list for crawlers");
         sb.AppendLine($"- [robots.txt]({MdUrl(Ui.Absolute(baseUrl, "/robots.txt"))}): crawler policy");
         sb.AppendLine($"- [AI resource manifest (ARD)]({MdUrl(Ui.Absolute(baseUrl, "/.well-known/ai-catalog.json"))}): machine-readable catalog of the site's agentic resources");
-        sb.AppendLine($"- [Article API spec]({MdUrl(Ui.Absolute(baseUrl, "/openapi.json"))}): OpenAPI 3.0 for the token-authenticated publishing API");
 
         return sb.ToString();
     }
@@ -317,24 +316,11 @@ public class MachineDocsService
             Host = new CatalogHost { DisplayName = siteTitle, Identifier = host },
             Entries = new[]
             {
-                new CatalogEntry
-                {
-                    Identifier = $"urn:air:{publisher}:api:articles",
-                    DisplayName = "Article Publishing API",
-                    Type = "application/openapi+json",
-                    Url = Ui.Absolute(baseUrl, "/openapi.json"),
-                    Description = "Token-authenticated REST API for AI agents and automations to publish articles " +
-                                  "on this blog: list, create and update posts, discover categories, tags and series, " +
-                                  "and upload images. Endpoints live under /api (for example /api/posts); send the API " +
-                                  "token as Authorization: Bearer <token> or X-Api-Key: <token>. Rate limit: 60 requests per minute.",
-                    RepresentativeQueries = new[]
-                    {
-                        "publish a new article to this blog programmatically",
-                        "create a blog post with markdown and images via API",
-                        "upload an image for a blog article",
-                        "list or update published articles with a script"
-                    }
-                },
+                // NOTE: the token-authenticated publishing API is deliberately NOT advertised
+                // here. The manifest is public, and listing "publish articles via API" next to
+                // an automatically published corpus both invites token probing and hands
+                // search engines a scaled-content-abuse footprint. The endpoints keep working
+                // for configured automations — they are just not discoverable from the site.
                 new CatalogEntry
                 {
                     Identifier = $"urn:air:{publisher}:knowledge:llms-txt",

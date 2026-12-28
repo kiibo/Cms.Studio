@@ -12,6 +12,19 @@ public class ListViewModel
     public PagedResult<Post> Posts { get; set; } = new(new List<Post>(), 1, 10, 0);
 }
 
+/// <summary>Author profile page (E-E-A-T): identity card + the author's post archive.</summary>
+public class AuthorViewModel
+{
+    public string Name { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
+    /// <summary>Author bio (only for the configured site author, see AuthorBio setting).</summary>
+    public string? Bio { get; set; }
+    public string? AvatarUrl { get; set; }
+    /// <summary>Identity links (rel="me") — GitHub, X, personal site, …</summary>
+    public List<string> SocialLinks { get; set; } = new();
+    public PagedResult<Post> Posts { get; set; } = new(new List<Post>(), 1, 10, 0);
+}
+
 public class PostViewModel
 {
     public Post Post { get; set; } = null!;

@@ -49,6 +49,32 @@ public static class Ui
         return m.Success ? m.Groups["url"].Value : null;
     }
 
+    /// <summary>Byline name for a post (E-E-A-T): falls back to "Admin" when unset.</summary>
+    public static string AuthorName(Post post) =>
+        string.IsNullOrWhiteSpace(post.AuthorName) ? "Admin" : post.AuthorName.Trim();
+
+    /// <summary>Author page slug: "Jane O'Neil" → "jane-o-neil" (letters/digits + dashes).</summary>
+    public static string AuthorSlug(string? name)
+    {
+        var s = (name ?? "").Trim().ToLowerInvariant();
+        var sb = new StringBuilder(s.Length);
+        var dash = false;
+        foreach (var ch in s)
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                sb.Append(ch);
+                dash = false;
+            }
+            else if (!dash && sb.Length > 0)
+            {
+                sb.Append('-');
+                dash = true;
+            }
+        }
+        return sb.ToString().Trim('-');
+    }
+
     // ---- inline nav icons (gizmodo-style, self-hosted SVG, no icon-font/CDN) ----
     private static string Ico(string inner) =>
         "<svg class='nav-ic-svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + inner + "</svg>";
@@ -95,7 +121,7 @@ public static class JsonLd
     /// relative cover / logo URLs into absolute ones, as structured data requires.</param>
     /// <param name="siteLogo">Publisher logo URL; Google needs it for article rich results.</param>
     public static string BlogPosting(Post post, string url, string siteTitle, string siteDescription,
-        string baseUrl = "", string? siteLogo = null)
+        string baseUrl = "", string? siteLogo = null, string? authorUrl = null, IReadOnlyList<string>? authorSameAs = null)
     {
         string Abs(string u) =>
             u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
@@ -116,6 +142,16 @@ public static class JsonLd
                 ["url"] = Abs(siteLogo)
             };
 
+        var author = new Dictionary<string, object?>
+        {
+            ["@type"] = "Person",
+            ["name"] = string.IsNullOrWhiteSpace(post.AuthorName) ? "Admin" : post.AuthorName
+        };
+        if (!string.IsNullOrWhiteSpace(authorUrl))
+            author["url"] = authorUrl;               // the author page (E-E-A-T)
+        if (authorSameAs is { Count: > 0 })
+            author["sameAs"] = authorSameAs;         // identity links: GitHub / X / …
+
         var payload = new Dictionary<string, object?>
         {
             ["@context"] = "https://schema.org",
@@ -126,7 +162,7 @@ public static class JsonLd
             ["dateModified"] = Ui.Iso(post.ModifiedOnUtc ?? post.PublishedOnUtc ?? post.CreatedOnUtc),
             ["url"] = url,
             ["mainEntityOfPage"] = new Dictionary<string, object?> { ["@type"] = "WebPage", ["@id"] = url },
-            ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = string.IsNullOrWhiteSpace(post.AuthorName) ? "Admin" : post.AuthorName },
+            ["author"] = author,
             ["publisher"] = publisher,
             ["keywords"] = string.Join(",", post.PostTags.Select(pt => pt.Tag.Name)),
             ["inLanguage"] = "en"
@@ -138,6 +174,22 @@ public static class JsonLd
         if (!string.IsNullOrWhiteSpace(cover))
             payload["image"] = new[] { Abs(cover) };
 
+        return JsonSerializer.Serialize(payload);
+    }
+
+    /// <summary>Author entity for the author page — name, bio, avatar and identity links.</summary>
+    public static string Person(string name, string url, string? bio, string? avatar, IReadOnlyList<string> sameAs)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Person",
+            ["name"] = name,
+            ["url"] = url
+        };
+        if (!string.IsNullOrWhiteSpace(bio)) payload["description"] = bio;
+        if (!string.IsNullOrWhiteSpace(avatar)) payload["image"] = avatar;
+        if (sameAs.Count > 0) payload["sameAs"] = sameAs;
         return JsonSerializer.Serialize(payload);
     }
 

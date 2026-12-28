@@ -23,7 +23,7 @@
             <span class="dot">·</span>
             <a href="/category/@Model.Post.Category.Slug">@Model.Post.Category.Name</a>
             <span class="dot">·</span>
-            <span>@(string.IsNullOrWhiteSpace(Model.Post.AuthorName) ? "Admin" : Model.Post.AuthorName)</span>
+            <a href="/author/@Ui.AuthorSlug(Ui.AuthorName(Model.Post))" rel="author">@Ui.AuthorName(Model.Post)</a>
             <span class="dot">·</span>
             <span>@Model.Post.ViewCount views</span>
             <span class="dot">·</span>

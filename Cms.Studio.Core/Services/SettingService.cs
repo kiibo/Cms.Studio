@@ -13,6 +13,9 @@ public class SettingService
     public const string SiteBaseUrlKey = "SiteBaseUrl";
     public const string PostsPerPageKey = "PostsPerPage";
     public const string AuthorNameKey = "AuthorName";
+    public const string AuthorBioKey = "AuthorBio";
+    public const string AuthorAvatarKey = "AuthorAvatar";
+    public const string AuthorSocialLinksKey = "AuthorSocialLinks";
     public const string SiteLogoKey = "SiteLogo";
     public const string SiteBrandTextKey = "SiteBrandText";
     public const string ArticleStyleKey = "ArticleStyle";
@@ -90,6 +93,23 @@ public class SettingService
         return value;
     }
     public Task<string> GetAuthorNameAsync() => GetAsync(AuthorNameKey, "Admin");
+
+    /// <summary>Author bio shown on the author page — the "about the writer" block Google's
+    /// quality raters look for when assessing E-E-A-T.</summary>
+    public Task<string> GetAuthorBioAsync() => GetAsync(AuthorBioKey, "");
+
+    /// <summary>Author avatar URL (empty → the author page renders without a photo).</summary>
+    public Task<string> GetAuthorAvatarAsync() => GetAsync(AuthorAvatarKey, "");
+
+    /// <summary>Author profile links (one URL per line or comma separated) — used for
+    /// schema.org Person.sameAs and the rel="me" links on the author page.</summary>
+    public async Task<List<string>> GetAuthorSocialLinksAsync() =>
+        (await GetAsync(AuthorSocialLinksKey, ""))
+            .Split(new[] { '\n', ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(u => u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                        u.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>Uploaded brand logo URL (empty → the default CSS mark is shown).</summary>
     public Task<string> GetSiteLogoAsync() => GetAsync(SiteLogoKey, "");

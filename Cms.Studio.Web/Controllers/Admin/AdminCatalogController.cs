@@ -118,6 +118,9 @@ public class AdminSettingsController : Controller
         ViewBag.SiteBaseUrl = await _settings.GetBaseUrlAsync();
         ViewBag.PostsPerPage = await _settings.GetAsync(SettingService.PostsPerPageKey, "10");
         ViewBag.AuthorName = await _settings.GetAuthorNameAsync();
+        ViewBag.AuthorBio = await _settings.GetAuthorBioAsync();
+        ViewBag.AuthorAvatar = await _settings.GetAuthorAvatarAsync();
+        ViewBag.AuthorSocialLinks = await _settings.GetAsync(SettingService.AuthorSocialLinksKey, "");
         ViewBag.ArticleStyle = await _settings.GetArticleStyleAsync();
         ViewBag.ArticleTemplate = await _settings.GetArticleTemplateAsync();
         ViewBag.BrandText = await _settings.GetSiteBrandTextAsync();
@@ -130,13 +133,17 @@ public class AdminSettingsController : Controller
     [HttpPost("")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(string siteTitle, string siteDescription, string siteBaseUrl,
-        string postsPerPage, string authorName, string? articleStyle, string? articleTemplate)
+        string postsPerPage, string authorName, string? authorBio, string? authorAvatar, string? authorSocialLinks,
+        string? articleStyle, string? articleTemplate)
     {
         await _settings.SetAsync(SettingService.SiteTitleKey, siteTitle ?? string.Empty);
         await _settings.SetAsync(SettingService.SiteDescriptionKey, siteDescription ?? string.Empty);
         await _settings.SetAsync(SettingService.SiteBaseUrlKey, (siteBaseUrl ?? string.Empty).Trim().TrimEnd('/'));
         await _settings.SetAsync(SettingService.PostsPerPageKey, postsPerPage ?? "10");
         await _settings.SetAsync(SettingService.AuthorNameKey, authorName ?? string.Empty);
+        await _settings.SetAsync(SettingService.AuthorBioKey, authorBio ?? string.Empty);
+        await _settings.SetAsync(SettingService.AuthorAvatarKey, (authorAvatar ?? string.Empty).Trim());
+        await _settings.SetAsync(SettingService.AuthorSocialLinksKey, authorSocialLinks ?? string.Empty);
         await _settings.SetAsync(SettingService.ArticleStyleKey,
             articleStyle is "comfy" or "paper" or "large" ? articleStyle : "default");
         await _settings.SetAsync(SettingService.ArticleTemplateKey,

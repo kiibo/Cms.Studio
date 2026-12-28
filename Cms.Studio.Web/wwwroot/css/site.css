@@ -1675,3 +1675,10 @@ form label.check input { width: auto; margin: 0; }
     .footer-inner { flex-direction: column; }
     .footer-links a { margin: 0 16px 0 0; }
 }
+
+/* ---------- author page (E-E-A-T) ---------- */
+.author-card { display: flex; gap: 18px; align-items: flex-start; margin: 8px 0 26px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.author-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.author-body { flex: 1; min-width: 0; }
+.author-links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin-top: 8px; }
+.author-links a { color: var(--accent); word-break: break-all; }

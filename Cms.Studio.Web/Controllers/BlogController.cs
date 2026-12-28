@@ -227,12 +227,20 @@ public class BlogController : Controller
         var siteTitle = await _settings.GetSiteTitleAsync();
         var url = Ui.Absolute(baseUrl, $"/blog/{post.Slug}");
 
+        // E-E-A-T: point the JSON-LD author at the author page, with identity links
+        // (sameAs) when the byline belongs to the configured site author.
+        var authorName = Ui.AuthorName(post);
+        var authorUrl = Ui.Absolute(baseUrl, $"/author/{Ui.AuthorSlug(authorName)}");
+        var isSiteAuthor = authorName.Equals(await _settings.GetAuthorNameAsync(), StringComparison.OrdinalIgnoreCase);
+        var sameAs = isSiteAuthor ? await _settings.GetAuthorSocialLinksAsync() : new List<string>();
+
         ViewData["Title"] = post.MetaTitle ?? post.Title;
         ViewData["MetaDescription"] = post.MetaDescription ?? post.Summary;
         ViewData["CanonicalUrl"] = $"/blog/{post.Slug}";
         ViewData["OgImage"] = Ui.CoverUrl(post);
         ViewData["JsonLd"] = JsonLd.BlogPosting(post, url, siteTitle,
-            await _settings.GetSiteDescriptionAsync(), baseUrl, await _settings.GetSiteLogoAsync());
+            await _settings.GetSiteDescriptionAsync(), baseUrl, await _settings.GetSiteLogoAsync(),
+            authorUrl, sameAs);
     }
 
     // ---------- listings ----------
@@ -328,6 +336,48 @@ public class BlogController : Controller
             ViewData["Robots"] = "noindex,follow";
         await PrepareListMetaAsync(model, (model.Title, model.CanonicalUrl));
         return View("List", model);
+    }
+
+    // ---------- author page (E-E-A-T) ----------
+
+    /// <summary>
+    /// Author profile page: who writes this site, with bio, photo, identity links and the
+    /// author's post archive. Google's quality raters look for exactly this ("about the
+    /// writer") when assessing experience / expertise / authority / trust.
+    /// </summary>
+    [HttpGet("/author/{slug}")]
+    public async Task<IActionResult> Author(string slug, int page = 1)
+    {
+        var name = (await _posts.GetAuthorNamesAsync())
+            .FirstOrDefault(n => Ui.AuthorSlug(n).Equals(slug, StringComparison.OrdinalIgnoreCase));
+        if (name == null)
+            return NotFound();
+
+        var isSiteAuthor = name.Equals(await _settings.GetAuthorNameAsync(), StringComparison.OrdinalIgnoreCase);
+        var pageSize = await _settings.GetPostsPerPageAsync();
+        var model = new AuthorViewModel
+        {
+            Name = name,
+            Slug = Ui.AuthorSlug(name),
+            Bio = isSiteAuthor ? await _settings.GetAuthorBioAsync() : null,
+            AvatarUrl = isSiteAuthor ? await _settings.GetAuthorAvatarAsync() : null,
+            SocialLinks = isSiteAuthor ? await _settings.GetAuthorSocialLinksAsync() : new List<string>(),
+            Posts = await _posts.GetByAuthorAsync(name, page, pageSize)
+        };
+
+        var baseUrl = await _settings.GetBaseUrlAsync();
+        var siteTitle = await _settings.GetSiteTitleAsync();
+        ViewData["Title"] = model.Name;
+        ViewData["MetaDescription"] = string.IsNullOrWhiteSpace(model.Bio)
+            ? $"Articles by {model.Name} on {siteTitle}."
+            : model.Bio;
+        ViewData["CanonicalUrl"] = Paged($"/author/{model.Slug}", page);
+        ViewData["OgImage"] = model.AvatarUrl;
+        ViewData["JsonLd"] = JsonLd.Person(model.Name,
+            Ui.Absolute(baseUrl, $"/author/{model.Slug}"), model.Bio, model.AvatarUrl, model.SocialLinks);
+        if (page > 1)
+            ViewData["Robots"] = "noindex,follow";
+        return View(model);
     }
 
     [HttpGet("/search")]

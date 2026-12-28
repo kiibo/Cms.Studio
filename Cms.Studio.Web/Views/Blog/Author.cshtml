@@ -1,0 +1,37 @@
+@model AuthorViewModel
+
+<section class="feed">
+    <div class="author-card">
+        @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+        {
+            <img class="author-avatar" src="@Model.AvatarUrl" alt="@Model.Name" />
+        }
+        <div class="author-body">
+            <h1 class="section-heading">@Model.Name</h1>
+            @if (!string.IsNullOrEmpty(Model.Bio))
+            {
+                <p class="section-desc">@Model.Bio</p>
+            }
+            @if (Model.SocialLinks.Count > 0)
+            {
+                <p class="author-links">
+                    @foreach (var link in Model.SocialLinks)
+                    {
+                        <a href="@link" rel="me noopener" target="_blank">@link</a>
+                    }
+                </p>
+            }
+        </div>
+    </div>
+
+    <h2 class="section-heading">Articles by @Model.Name</h2>
+    @if (Model.Posts.Items.Count == 0)
+    {
+        <p class="muted">No posts found.</p>
+    }
+    @foreach (var post in Model.Posts.Items)
+    {
+        <partial name="_PostCard" model="post" />
+    }
+    <partial name="_Paging" model="Model.Posts" />
+</section>

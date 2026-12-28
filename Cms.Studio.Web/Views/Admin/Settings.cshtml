@@ -37,6 +37,15 @@
         <label>Default author name
             <input type="text" name="authorName" value="@ViewBag.AuthorName" />
         </label>
+        <label>Author bio (shown on the author page — "about the writer" / E-E-A-T)
+            <textarea name="authorBio" rows="3">@ViewBag.AuthorBio</textarea>
+        </label>
+        <label>Author photo URL (optional)
+            <input type="text" name="authorAvatar" value="@ViewBag.AuthorAvatar" placeholder="https://…/me.jpg" />
+        </label>
+        <label>Author identity links (one URL per line — GitHub / X / personal site)
+            <textarea name="authorSocialLinks" rows="3">@ViewBag.AuthorSocialLinks</textarea>
+        </label>
         <label>Article display template
             <select name="articleTemplate">
                 <option value="classic" selected="@(ViewBag.ArticleTemplate == "classic" ? "selected" : null)">Classic — original site style (with reading presets below)</option>

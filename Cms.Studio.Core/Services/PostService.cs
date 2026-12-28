@@ -175,6 +175,19 @@ public class PostService
             () => PageAsync(Published().Where(p => p.PublishedOnUtc >= from && p.PublishedOnUtc < to), page, pageSize));
     }
 
+    /// <summary>Posts by one author (author page, E-E-A-T).</summary>
+    public Task<PagedResult<Post>> GetByAuthorAsync(string authorName, int page, int pageSize) =>
+        CachedPageAsync($"posts:author:{authorName}:{page}:{pageSize}",
+            () => PageAsync(Published().Where(p => p.AuthorName == authorName), page, pageSize));
+
+    /// <summary>Distinct byline names on published posts — resolves /author/{slug} to a name.</summary>
+    public Task<List<string>> GetAuthorNamesAsync() =>
+        Published().AsNoTracking()
+            .Select(p => p.AuthorName)
+            .Where(n => n != null && n != "")
+            .Distinct()
+            .ToListAsync();
+
     public Task<PagedResult<Post>> SearchAsync(string query, int page, int pageSize)
     {
         if (string.IsNullOrWhiteSpace(query))
