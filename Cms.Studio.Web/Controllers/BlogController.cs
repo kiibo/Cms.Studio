@@ -68,7 +68,14 @@ public class BlogController : Controller
             return NotFound();
         }
 
-        var header = $"# {post.Title}\n\n> {post.Summary}\n\nSource: {Ui.Absolute(await _settings.GetBaseUrlAsync(), $"/blog/{post.Slug}")}\nPublished: {Ui.Date(post.PublishedOnUtc)}\n\n";
+        var canonical = Ui.Absolute(await _settings.GetBaseUrlAsync(), $"/blog/{post.Slug}");
+        // The HTML page is the canonical URL for search engines; without this header the
+        // Markdown mirror is a full duplicate of every article (GSC: "Duplicate, Google
+        // chose different canonical than user"). LLM crawlers ignore the header and keep
+        // reading the Markdown as before.
+        Response.Headers["Link"] = $"<{canonical}>; rel=\"canonical\"";
+
+        var header = $"# {post.Title}\n\n> {post.Summary}\n\nSource: {canonical}\nPublished: {Ui.Date(post.PublishedOnUtc)}\n\n";
         return Content(header + post.ContentMd, "text/markdown; charset=utf-8");
     }
 
@@ -224,10 +231,16 @@ public class BlogController : Controller
         ViewData["MetaDescription"] = post.MetaDescription ?? post.Summary;
         ViewData["CanonicalUrl"] = $"/blog/{post.Slug}";
         ViewData["OgImage"] = Ui.CoverUrl(post);
-        ViewData["JsonLd"] = JsonLd.BlogPosting(post, url, siteTitle, await _settings.GetSiteDescriptionAsync());
+        ViewData["JsonLd"] = JsonLd.BlogPosting(post, url, siteTitle,
+            await _settings.GetSiteDescriptionAsync(), baseUrl, await _settings.GetSiteLogoAsync());
     }
 
     // ---------- listings ----------
+
+    /// <summary>Self-canonical URL for listing pages. Page 2+ must canonicalize to itself:
+    /// pointing every page at page 1 makes Google override our canonical (GSC: "Duplicate,
+    /// Google chose different canonical than user").</summary>
+    private static string Paged(string url, int page) => page > 1 ? $"{url}?page={page}" : url;
 
     [HttpGet("/category/{slug}")]
     public async Task<IActionResult> Category(string slug, int page = 1)
@@ -241,9 +254,11 @@ public class BlogController : Controller
         {
             Title = category.MetaTitle ?? category.Name,
             Description = category.MetaDescription ?? category.Description,
-            CanonicalUrl = $"/category/{category.Slug}",
+            CanonicalUrl = Paged($"/category/{category.Slug}", page),
             Posts = await _posts.GetByCategoryAsync(category.Id, page, pageSize)
         };
+        if (page > 1)
+            ViewData["Robots"] = "noindex,follow";
         await PrepareListMetaAsync(model, (category.Name, $"/category/{category.Slug}"));
         return View("List", model);
     }
@@ -256,13 +271,20 @@ public class BlogController : Controller
             return NotFound();
 
         var pageSize = await _settings.GetPostsPerPageAsync();
+        var posts = await _posts.GetByTagAsync(tag.Id, page, pageSize);
         var model = new ListViewModel
         {
             Title = $"Tag: {tag.Name}",
             Description = $"Posts tagged “{tag.Name}”.",
-            CanonicalUrl = $"/tag/{tag.Slug}",
-            Posts = await _posts.GetByTagAsync(tag.Id, page, pageSize)
+            CanonicalUrl = Paged($"/tag/{tag.Slug}", page),
+            Posts = posts
         };
+        // Tag pages holding 1–2 posts are near-duplicates of the articles themselves —
+        // 250+ of them flooded the sitemap and drowned the crawl budget (GSC: 181×
+        // "Discovered - currently not indexed"). Keep them crawlable for internal linking,
+        // but out of the index; only tags with 3+ posts can rank.
+        if (posts.TotalCount < 3 || page > 1)
+            ViewData["Robots"] = "noindex,follow";
         await PrepareListMetaAsync(model, ($"Tag: {tag.Name}", $"/tag/{tag.Slug}"));
         return View("List", model);
     }
@@ -279,9 +301,11 @@ public class BlogController : Controller
         {
             Title = series.Title,
             Description = series.Description,
-            CanonicalUrl = $"/series/{series.Slug}",
+            CanonicalUrl = Paged($"/series/{series.Slug}", page),
             Posts = await _posts.GetBySeriesAsync(series.Id, page, pageSize)
         };
+        if (page > 1)
+            ViewData["Robots"] = "noindex,follow";
         await PrepareListMetaAsync(model, (series.Title, $"/series/{series.Slug}"));
         return View("List", model);
     }
@@ -297,9 +321,11 @@ public class BlogController : Controller
         {
             Title = new DateTime(year, month, 1).ToString("MMMM yyyy"),
             Description = $"Posts published in {new DateTime(year, month, 1).ToString("MMMM yyyy")}.",
-            CanonicalUrl = $"/archive/{year}/{month}",
+            CanonicalUrl = Paged($"/archive/{year}/{month}", page),
             Posts = await _posts.GetByMonthAsync(year, month, page, pageSize)
         };
+        if (page > 1)
+            ViewData["Robots"] = "noindex,follow";
         await PrepareListMetaAsync(model, (model.Title, model.CanonicalUrl));
         return View("List", model);
     }
@@ -324,6 +350,8 @@ public class BlogController : Controller
         ViewData["Title"] = model.Title;
         ViewData["MetaDescription"] = model.Description;
         ViewData["CanonicalUrl"] = model.CanonicalUrl;
+        // Search results are an infinite URL space of thin pages — never index them.
+        ViewData["Robots"] = "noindex,follow";
         return View(model);
     }
 

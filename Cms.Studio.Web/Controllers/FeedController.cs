@@ -21,18 +21,16 @@ public class FeedController : Controller
 
     private readonly PostService _posts;
     private readonly CategoryService _categories;
-    private readonly TagService _tags;
     private readonly SeriesService _series;
     private readonly SettingService _settings;
     private readonly IMemoryCache _cache;
     private readonly MachineDocsService _machineDocs;
 
-    public FeedController(PostService posts, CategoryService categories, TagService tags,
+    public FeedController(PostService posts, CategoryService categories,
         SeriesService series, SettingService settings, IMemoryCache cache, MachineDocsService machineDocs)
     {
         _posts = posts;
         _categories = categories;
-        _tags = tags;
         _series = series;
         _settings = settings;
         _cache = cache;
@@ -55,7 +53,11 @@ public class FeedController : Controller
 
     [HttpGet("/rss")]
     [HttpGet("/feed.xml")]
-    public Task<IActionResult> Rss() => CachedAsync("feed.rss", async () =>
+    public async Task<IActionResult> Rss()
+    {
+        // Machine feed, not a landing page — keep it out of the search index.
+        Response.Headers["X-Robots-Tag"] = "noindex";
+        return await CachedAsync("feed.rss", async () =>
     {
         var baseUrl = await _settings.GetBaseUrlAsync();
         var siteTitle = await _settings.GetSiteTitleAsync();
@@ -86,6 +88,7 @@ public class FeedController : Controller
         var rss = new XDocument(new XElement("rss", new XAttribute("version", "2.0"), channel));
         return (rss.ToString(), "application/rss+xml; charset=utf-8");
     });
+    }
 
     [HttpGet("/sitemap.xml")]
     public Task<IActionResult> Sitemap() => CachedAsync("feed.sitemap", async () =>
@@ -111,10 +114,15 @@ public class FeedController : Controller
 
         foreach (var category in await _categories.GetAllAsync(showHidden: false))
             Add($"/category/{category.Slug}", null, "0.6");
-        foreach (var tag in await _tags.GetAllAsync())
-            Add($"/tag/{tag.Slug}", null, "0.4");
         foreach (var series in await _series.GetAllAsync())
             Add($"/series/{series.Slug}", null, "0.5");
+
+        // Deliberately NOT in the sitemap: tag pages. Most tags hold 1–2 posts and are
+        // near-duplicates of the articles; 250+ of them diluted the crawl budget and
+        // piled up as "Discovered - currently not indexed". Thin tag pages also carry a
+        // "noindex,follow" meta tag (see BlogController.Tag), which a sitemap entry would
+        // contradict. Sitemap = only the URLs we want in the index: home, posts,
+        // categories, series (~95 URLs instead of 350+).
 
         var sitemap = new XDocument(new XElement(ns + "urlset", urlset.Elements()));
         return (sitemap.ToString(), "application/xml; charset=utf-8");
@@ -128,6 +136,8 @@ public class FeedController : Controller
         sb.AppendLine("User-agent: *");
         sb.AppendLine("Allow: /");
         sb.AppendLine("Disallow: /admin");
+        // Search results are an infinite thin-URL space — not worth crawl budget.
+        sb.AppendLine("Disallow: /search");
         sb.AppendLine();
         sb.AppendLine($"Sitemap: {baseUrl}/sitemap.xml");
         sb.AppendLine();
@@ -151,6 +161,9 @@ public class FeedController : Controller
     [HttpHead("/llms-full.txt")]
     public async Task<IActionResult> LlmsFull()
     {
+        // This file mirrors every article body — a full-content duplicate of the whole
+        // site. Search engines must not index it (AI crawlers ignore this header).
+        Response.Headers["X-Robots-Tag"] = "noindex";
         var body = await _machineDocs.GetLlmsFullAsync(RequestBaseUrl());
         return MachineContent(body, "text/markdown; charset=utf-8");
     }
@@ -165,6 +178,7 @@ public class FeedController : Controller
     [HttpHead("/.well-known/ard.json")]
     public async Task<IActionResult> AiCatalog()
     {
+        Response.Headers["X-Robots-Tag"] = "noindex";
         var body = await _machineDocs.GetAiCatalogAsync(RequestBaseUrl());
         return MachineContent(body, "application/json; charset=utf-8");
     }

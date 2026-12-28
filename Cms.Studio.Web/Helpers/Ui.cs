@@ -91,8 +91,31 @@ public static class Ui
 /// <summary>schema.org JSON-LD builders for rich results and LLM understanding.</summary>
 public static class JsonLd
 {
-    public static string BlogPosting(Post post, string url, string siteTitle, string siteDescription)
+    /// <param name="baseUrl">Site base URL (e.g. https://techbeggar.com) — used to resolve
+    /// relative cover / logo URLs into absolute ones, as structured data requires.</param>
+    /// <param name="siteLogo">Publisher logo URL; Google needs it for article rich results.</param>
+    public static string BlogPosting(Post post, string url, string siteTitle, string siteDescription,
+        string baseUrl = "", string? siteLogo = null)
     {
+        string Abs(string u) =>
+            u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                ? u
+                : Ui.Absolute(baseUrl, u);
+
+        var publisher = new Dictionary<string, object?>
+        {
+            ["@type"] = "Organization",
+            ["name"] = siteTitle,
+            ["description"] = siteDescription,
+            ["url"] = baseUrl.Length > 0 ? Ui.Absolute(baseUrl, "/") : url
+        };
+        if (!string.IsNullOrWhiteSpace(siteLogo))
+            publisher["logo"] = new Dictionary<string, object?>
+            {
+                ["@type"] = "ImageObject",
+                ["url"] = Abs(siteLogo)
+            };
+
         var payload = new Dictionary<string, object?>
         {
             ["@context"] = "https://schema.org",
@@ -104,15 +127,17 @@ public static class JsonLd
             ["url"] = url,
             ["mainEntityOfPage"] = new Dictionary<string, object?> { ["@type"] = "WebPage", ["@id"] = url },
             ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = string.IsNullOrWhiteSpace(post.AuthorName) ? "Admin" : post.AuthorName },
-            ["publisher"] = new Dictionary<string, object?>
-            {
-                ["@type"] = "Organization",
-                ["name"] = siteTitle,
-                ["description"] = siteDescription
-            },
+            ["publisher"] = publisher,
             ["keywords"] = string.Join(",", post.PostTags.Select(pt => pt.Tag.Name)),
             ["inLanguage"] = "en"
         };
+
+        // Articles without an image are ineligible for rich results / Discover — pass the
+        // cover through whenever one exists (CoverUrl: explicit cover or first body image).
+        var cover = Ui.CoverUrl(post);
+        if (!string.IsNullOrWhiteSpace(cover))
+            payload["image"] = new[] { Abs(cover) };
+
         return JsonSerializer.Serialize(payload);
     }
 

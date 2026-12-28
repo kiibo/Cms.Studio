@@ -32,10 +32,16 @@ public class HomeController : Controller
 
         ViewData["Title"] = model.Title;
         ViewData["MetaDescription"] = model.Description;
+        ViewData["CanonicalUrl"] = model.CanonicalUrl;
         ViewData["JsonLd"] = JsonLd.WebSite(
             Ui.Absolute(await _settings.GetBaseUrlAsync(), "/"),
             model.Title,
             model.Description ?? string.Empty);
+
+        // ?page=N on the home feed is a re-listing of page 1 — keep it out of the index
+        // (the canonical already points at itself, see above).
+        if (page > 1)
+            ViewData["Robots"] = "noindex,follow";
 
         return View(model);
     }

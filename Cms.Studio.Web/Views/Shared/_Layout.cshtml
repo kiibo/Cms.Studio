@@ -1,6 +1,7 @@
 @{
-    var siteTitle = ViewData["Title"] as string ?? "Cms.Studio";
+    var pageTitle = ViewData["Title"] as string;
     var metaDescription = ViewData["MetaDescription"] as string ?? "";
+    var robots = ViewData["Robots"] as string;
     var canonicalUrl = ViewData["CanonicalUrl"] as string ?? "/";
     var ogImage = ViewData["OgImage"] as string;
     var jsonLd = ViewData["JsonLd"] as string;
@@ -28,6 +29,17 @@
     }) ?? new List<Category>();
     var brandText = await SiteSettings.GetSiteBrandTextAsync();
     var siteLogo = await SiteSettings.GetSiteLogoAsync();
+    // Site name for <title> / og:site_name — the brand shown in search results.
+    // Falls back to the header brand text so the two can never disagree again.
+    var siteName = await SiteSettings.GetSiteTitleAsync();
+    if (string.IsNullOrWhiteSpace(siteName))
+        siteName = brandText;
+    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) || pageTitle == siteName
+        ? siteName
+        : $"{pageTitle} — {siteName}";
+    // Pages without a cover still get a share image: fall back to the site logo.
+    if (string.IsNullOrEmpty(ogImage) && !string.IsNullOrEmpty(siteLogo))
+        ogImage = AbsoluteUrl(siteLogo);
     var latestPost = await MemCache.GetOrCreateAsync("layout.latest-post", async entry =>
     {
         entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2);
@@ -41,14 +53,19 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} — Cms.Studio" : "Cms.Studio")</title>
+    <title>@fullTitle</title>
     @if (!string.IsNullOrEmpty(metaDescription))
     {
         <meta name="description" content="@metaDescription" />
     }
+    @if (!string.IsNullOrEmpty(robots))
+    {
+        <meta name="robots" content="@robots" />
+    }
     <link rel="canonical" href="@canonicalUrl" />
     <meta property="og:type" content="@(ViewData["OgType"] as string ?? "website")" />
-    <meta property="og:title" content="@siteTitle" />
+    <meta property="og:site_name" content="@siteName" />
+    <meta property="og:title" content="@(pageTitle ?? siteName)" />
     @if (!string.IsNullOrEmpty(metaDescription))
     {
         <meta property="og:description" content="@metaDescription" />
@@ -57,8 +74,9 @@
     @if (!string.IsNullOrEmpty(ogImage))
     {
         <meta property="og:image" content="@ogImage" />
+        <meta name="twitter:image" content="@ogImage" />
     }
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="@(string.IsNullOrEmpty(ogImage) ? "summary" : "summary_large_image")" />
     <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss" />
     <link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt" />
     <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
@@ -146,7 +164,7 @@
 
     <footer class="site-footer">
         <div class="footer-inner">
-            <p>© @DateTime.UtcNow.Year Cms.Studio — written for humans and machines.</p>
+            <p>© @DateTime.UtcNow.Year @brandText — written for humans and machines.</p>
             <p class="footer-links">
                 <a href="/rss">RSS</a>
                 <a href="/sitemap.xml">Sitemap</a>

@@ -69,7 +69,26 @@ public class SettingService
 
     public Task<string> GetSiteTitleAsync() => GetAsync(SiteTitleKey, "Cms.Studio");
     public Task<string> GetSiteDescriptionAsync() => GetAsync(SiteDescriptionKey, "");
-    public Task<string> GetBaseUrlAsync() => GetAsync(SiteBaseUrlKey, "");
+    /// <summary>
+    /// Public base URL for every absolute link the site emits (canonical, sitemap, RSS,
+    /// llms.txt, JSON-LD). Normalized to the apex host: a www. base URL would put all of
+    /// those URLs on the duplicate host and split indexing between www and non-www.
+    /// (The request-level 301 lives in CanonicalHostMiddleware.)
+    /// </summary>
+    public async Task<string> GetBaseUrlAsync() => StripWwwHost(await GetAsync(SiteBaseUrlKey, ""));
+
+    /// <summary>https://www.example.com → https://example.com (host only; path preserved).</summary>
+    private static string StripWwwHost(string baseUrl)
+    {
+        var value = (baseUrl ?? "").Trim().TrimEnd('/');
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+            uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+        {
+            var builder = new UriBuilder(uri) { Host = uri.Host[4..] };
+            return builder.Uri.AbsoluteUri.TrimEnd('/');
+        }
+        return value;
+    }
     public Task<string> GetAuthorNameAsync() => GetAsync(AuthorNameKey, "Admin");
 
     /// <summary>Uploaded brand logo URL (empty → the default CSS mark is shown).</summary>

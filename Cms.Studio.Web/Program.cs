@@ -180,6 +180,9 @@ if (!app.Environment.IsDevelopment())
 // Must run first so everything downstream sees the real client IP and scheme.
 app.UseForwardedHeaders();
 
+// One canonical host: 301 www. → apex before anything else serves content.
+app.UseMiddleware<CanonicalHostMiddleware>();
+
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (forceHttps)
